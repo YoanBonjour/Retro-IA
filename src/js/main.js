@@ -63,7 +63,7 @@ input.addEventListener("keydown", async (event) => {
   resizeInput();
   busy = true;
   addLine(`> ${question}`);
-  const status = typeLine("TRAITEMENT EN COURS...");
+  const status = await typeLine("TRAITEMENT EN COURS...");
 
   try {
     const result = await askServer(question);

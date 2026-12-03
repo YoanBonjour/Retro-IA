@@ -4,6 +4,13 @@ import { readFile } from "node:fs/promises";
 import { formatTicket } from "./src/js/ticket.js";
 import { Printer } from "@node-escpos/core";
 import USB from "@node-escpos/usb-adapter";
+const ESC = 0x1b;
+const GS = 0x1d;
+
+const bold = (on) => Buffer.from([ESC, 0x45, on ? 1 : 0]);
+const size = (width, height) =>
+  Buffer.from([GS, 0x21, (width - 1) * 16 + (height - 1)]);
+const invert = (on) => Buffer.from([GS, 0x42, on ? 1 : 0]);
 
 const VENDOR_ID = 0x4b43;
 const PRODUCT_ID = 0x3830;
@@ -28,9 +35,42 @@ function printOnPaper(text) {
         const printer = new Printer(device, { encoding: "GB18030", width: 32 });
         printer.align("ct");
         for (const line of text.split("\n")) {
-          printer.text(line);
+          if (line.startsWith("EIKON")) {
+            printer.raw(bold(true));
+            printer.raw(size(1, 1));
+            printer.text(line);
+            printer.raw(size(1, 1));
+            printer.raw(bold(false));
+          } else if (line.startsWith("SYSTEM-84")) {
+            printer.raw(bold(true));
+            printer.raw(size(3, 1));
+            printer.text(line);
+            printer.raw(size(1, 1));
+            printer.raw(bold(false));
+          } else if (line.startsWith("TICKET")) {
+            printer.raw(bold(true));
+            printer.raw(size(2, 1));
+            printer.text(line);
+            printer.raw(size(1, 1));
+            printer.raw(bold(false));
+          } else if (line.startsWith("67") || line.startsWith("QUOICOUBEH")) {
+            printer.cut();
+            printer.raw(bold(true));
+            printer.raw(size(3, 3));
+            printer.text(line);
+            printer.raw(size(1, 1));
+            printer.raw(bold(false));
+            printer.cut();
+          } else {
+            printer.text(line);
+          }
         }
-        printer.text("").text("").text("").cut();
+        printer.text("");
+        printer.raw(Buffer.from([ESC, 0x61, 1])); // centre
+        printer.raw(qrCommand("https://www.instagram.com/yoan.io/"));
+        printer.raw(Buffer.from([ESC, 0x61, 0])); // retour a gauche
+        printer.raw(Buffer.from([ESC, 0x64, 3])); // avance de 3 lignes
+        printer.cut();
         let finished = false;
         const done = () => {
           if (finished) return;
@@ -44,6 +84,29 @@ function printOnPaper(text) {
       }
     });
   });
+}
+
+function qrCommand(text, moduleSize = 6) {
+  const data = Buffer.from(text, "utf8");
+  const storeLength = data.length + 3;
+
+  return Buffer.concat([
+    Buffer.from([GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]), // modele
+    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, moduleSize]), // taille d'un carre
+    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 49]), // correction d'erreur (niveau M)
+    Buffer.from([
+      GS,
+      0x28,
+      0x6b,
+      storeLength % 256,
+      Math.floor(storeLength / 256),
+      0x31,
+      0x50,
+      0x30,
+    ]), // annonce des donnees
+    data, // les donnees
+    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30]), // impression
+  ]);
 }
 
 let queue = Promise.resolve();

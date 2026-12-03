@@ -59,9 +59,9 @@ export function formatTicket(answer, number) {
   const dash = "-".repeat(WIDTH);
 
   return [
-    "EIKON 1984",
-    dash,
     "SYSTEM-84",
+    dash,
+    "EIKON 1984",
     `TICKET ${String(number).padStart(4, "0")}`,
     bar,
     ...wrap(clean(answer)),
