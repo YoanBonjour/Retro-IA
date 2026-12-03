@@ -53,14 +53,12 @@ function printOnPaper(text) {
             printer.text(line);
             printer.raw(size(1, 1));
             printer.raw(bold(false));
-          } else if (line.startsWith("67") || line.startsWith("QUOICOUBEH")) {
-            printer.cut();
+          } else if (line.startsWith("67")) {
             printer.raw(bold(true));
             printer.raw(size(3, 3));
             printer.text(line);
             printer.raw(size(1, 1));
             printer.raw(bold(false));
-            printer.cut();
           } else {
             printer.text(line);
           }

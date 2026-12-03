@@ -11,7 +11,10 @@
     "printer": "node --watch printer-server.mjs",
     "preview": "serve dist -l 1234",
     "start:kiosk": "concurrently -n PAGE,API,PRINTER -c green,cyan,yellow npm:preview npm:api npm:printer",
-    "start:all": "concurrently -n PAGE,API,PRINTER -c green,cyan,yellow npm:dev npm:api npm:printer"
+    "start:all": "concurrently -n PAGE,API,PRINTER -c green,cyan,yellow npm:dev npm:api npm:printer",
+    "api:off": "touch api-off",
+    "api:on": "rm -f api-off",
+    "start:web": "concurrently -n API,PRINTER -c cyan,yellow npm:api npm:printer"
   },
   "repository": {
     "type": "git",

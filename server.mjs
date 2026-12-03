@@ -1,5 +1,55 @@
 import http from "node:http";
 import { askAI } from "./ai.mjs";
+import { existsSync } from "node:fs";
+
+const KILL_FILE = new URL("./api-off", import.meta.url);
+const apiIsEnabled = () => !existsSync(KILL_FILE);
+
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DIST = fileURLToPath(new URL("./dist/", import.meta.url));
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".mp3": "audio/mpeg",
+};
+
+async function serveStatic(url, res) {
+  const requested =
+    url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
+  const filePath = normalize(join(DIST, requested));
+
+  if (!filePath.startsWith(DIST)) {
+    res.statusCode = 403;
+    res.end("Forbidden");
+    return;
+  }
+
+  try {
+    const content = await readFile(filePath);
+    res.setHeader(
+      "Content-Type",
+      MIME[extname(filePath)] || "application/octet-stream",
+    );
+    res.end(content);
+  } catch {
+    res.statusCode = 404;
+    res.end("Not found");
+  }
+}
 
 /* ---------- Background server configuration ---------- */
 const PORT = 3000;
@@ -45,6 +95,12 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (!apiIsEnabled()) {
+      res.statusCode = 503;
+      res.end(JSON.stringify({ error: "SYSTEME EN PAUSE" }));
+      return;
+    }
+
     if (!(await printerIsOnline())) {
       res.statusCode = 503;
       res.end(JSON.stringify({ error: "Serveur imprimante injoignable" }));
@@ -70,8 +126,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ server: true, printer: await printerIsOnline() }));
     return;
   }
-  res.statusCode = 404;
-  res.end("Not found");
+  await serveStatic(url, res);
 });
 
 server.listen(PORT, () => {
